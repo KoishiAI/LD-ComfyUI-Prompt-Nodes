@@ -14,6 +14,7 @@ Both nodes must support auto-downloading their model weights, provide reasonable
 - Models live in ComfyUI’s `models/` tree (e.g., `models/LLM/`). We will store:
   - Booru model in `models/LLM/LD-BooruPromptGenerator/`
   - SlopPrompt GGUF in `models/LLM/LD-SlopPrompt/`
+  - SlopPrompt HF Transformers in `models/LLM/LD-SlopPrompt-HF/SlopPrompt-v5/`
 - We will follow `ComfyUI-Sulphur-PromptEnhancer` patterns for model discovery and `llama-cpp-python` GGUF inference.
 
 ## Sources of Truth
@@ -34,7 +35,8 @@ LD-ComfyUI-Prompt-Nodes/
 ├── README.md                  # Usage + install instructions
 ├── download.py                # HF hub download helpers
 ├── booru_generator.py         # Booru node + embedded model code
-└── slop_prompt.py             # SlopPrompt node + system prompts
+├── slop_prompt.py             # SlopPrompt node + dispatch logic
+└── slop_transformers.py       # SlopPrompt transformers backend
 ```
 
 The layout is flat because ComfyUI's `importlib` loader does not load custom-node submodules as part of a real package, so relative imports between nested directories are unreliable. Flat modules plus `sys.path.insert(0, NODE_DIR)` matches the proven pattern used by neighboring nodes.
@@ -42,8 +44,9 @@ The layout is flat because ComfyUI's `importlib` loader does not load custom-nod
 ### Components
 
 #### 1. Download Utility (`download.py`)
-- `ensure_booru_files()` — download `config.json`, `vocab.json`, `counts.json`, `mutex.json`, `model.safetensors` from `LoliRimuru/BooruPromptGenerator` using `huggingface_hub`.
-- `ensure_slop_model(variant)` — download the requested GGUF from `LoliRimuru/SlopPrompt`.
+- `ensure_booru_files()` — download Booru model files.
+- `ensure_slop_model(variant)` — download the requested GGUF.
+- `ensure_slop_transformers_model()` — download the HF Transformers release.
 - Skip files that already exist with matching size.
 - Fail gracefully with actionable messages if downloads fail.
 
@@ -76,7 +79,13 @@ Implementation notes:
 - Unknown anchor/blacklist tags are ignored, matching upstream behavior.
 
 #### 3. SlopPrompt Node (`slop_prompt.py`)
-Use `llama-cpp-python` for GGUF inference, consistent with the local Sulphur node.
+Supports two backends:
+- **llama.cpp (GGUF)**: fast, low VRAM, but requires a CUDA-capable `llama-cpp-python` build.
+- **transformers (HF)**: loads `SlopPrompt-v5` via `transformers` + `accelerate`; guaranteed CUDA through PyTorch.
+
+The `backend` input selects between them. `auto` uses llama.cpp when it reports GPU offload support, otherwise falls back to transformers so CUDA users always get GPU inference.
+
+Inputs additionally include `backend`, `precision` (bfloat16/float16/fp8/float32, transformers only), `n_gpu_layers`, and `device`.
 
 Inputs:
 - `model_name` (Combo): discovered GGUF files in `models/LLM/LD-SlopPrompt/` plus an auto-download default
@@ -100,7 +109,7 @@ Outputs:
 System prompts are hard-coded to match the upstream README exactly.
 
 #### 4. Registration (`__init__.py`)
-Discovers `.py` files in the package root and registers their `NODE_CLASS_MAPPINGS` / `NODE_DISPLAY_NAME_MAPPINGS`, skipping `download.py` and `__init__.py`. Provides `WEB_DIRECTORY` for any future JS.
+Discovers `.py` files in the package root and registers their `NODE_CLASS_MAPPINGS` / `NODE_DISPLAY_NAME_MAPPINGS`, skipping `download.py` and `__init__.py`. `slop_transformers.py` has no node mappings; it is imported as a helper. Provides `WEB_DIRECTORY` for any future JS.
 
 ## Error Handling
 - Missing model files trigger auto-download on first use (with a UI/console message).
@@ -117,7 +126,7 @@ Discovers `.py` files in the package root and registers their `NODE_CLASS_MAPPIN
 
 ## Defaults
 - Booru: Empirical, length 30, count 1, rating g, temperature 1.0, top_k 0, top_p 1.0, distribution_weight 0.5.
-- SlopPrompt: Q8_0 GGUF, `tags_hallucination -> long`, 512 max tokens, temperature 0.7, top_p 0.9, repetition_penalty 1.05.
+- SlopPrompt: `tags_hallucination -> long`, 512 max tokens, temperature 0.7, top_p 0.9, repetition_penalty 1.05. Backend defaults to `auto`; on CUDA systems without llama.cpp GPU offload support it defaults to `transformers`.
 
 ## Future Extensions (out of scope)
 - Batch image input for SlopPrompt vision mode.

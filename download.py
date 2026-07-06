@@ -78,6 +78,48 @@ def ensure_slop_model(variant: str = "SlopPrompt-v5-Q8_0.gguf", force: bool = Fa
     return dest
 
 
+def ensure_slop_transformers_model(repo_id: str = "LoliRimuru/SlopPrompt", subfolder: str = "SlopPrompt-v5", force: bool = False) -> Path:
+    """Ensure the SlopPrompt HF Transformers model is present locally.
+
+    Files are stored under ComfyUI/models/LLM/LD-SlopPrompt-HF/SlopPrompt-v5/.
+    """
+    huggingface_hub = _get_hf_hub()
+    local_dir = _model_dir("LD-SlopPrompt-HF") / subfolder
+    required = [
+        f"{subfolder}/config.json",
+        f"{subfolder}/generation_config.json",
+        f"{subfolder}/chat_template.jinja",
+        f"{subfolder}/tokenizer_config.json",
+        f"{subfolder}/tokenizer.json",
+        f"{subfolder}/model.safetensors",
+    ]
+
+    all_exist = True
+    for filename in required:
+        dest = local_dir / Path(filename).name
+        if not dest.exists() or dest.stat().st_size == 0:
+            all_exist = False
+            break
+
+    if not force and all_exist:
+        return local_dir
+
+    print(f"[LD-PromptNodes] Downloading {repo_id}/{subfolder} -> {local_dir}")
+    local_dir.mkdir(parents=True, exist_ok=True)
+    for filename in required:
+        dest = local_dir / Path(filename).name
+        if not force and dest.exists() and dest.stat().st_size > 0:
+            continue
+        hf_hub_download(
+            repo_id=repo_id,
+            filename=filename,
+            local_dir=str(local_dir.parent),
+            local_dir_use_symlinks=False,
+        )
+
+    return local_dir
+
+
 def discover_slop_models() -> dict[str, Path]:
     """Scan LLM paths for locally available SlopPrompt GGUF models."""
     local_dir = _model_dir("LD-SlopPrompt")
@@ -85,6 +127,16 @@ def discover_slop_models() -> dict[str, Path]:
     if local_dir.exists():
         for gguf in sorted(local_dir.glob("*.gguf")):
             models[gguf.name] = gguf
+    return models
+
+
+def discover_slop_hf_models() -> dict[str, Path]:
+    """Scan LLM paths for locally available SlopPrompt HF Transformers models."""
+    local_dir = _model_dir("LD-SlopPrompt-HF")
+    models: dict[str, Path] = {}
+    if local_dir.exists():
+        for config in sorted(local_dir.glob("*/config.json")):
+            models[config.parent.name] = config.parent
     return models
 
 
