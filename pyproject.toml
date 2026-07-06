@@ -1,0 +1,18 @@
+[project]
+name = "ld-comfyui-prompt-nodes"
+description = "Native ComfyUI nodes for SlopPrompt and Booru tag prompt generation with auto-downloading models."
+version = "1.0.0"
+license = { text = "MIT" }
+dependencies = [
+    "torch>=2.0.0",
+    "numpy>=1.24.0",
+    "safetensors>=0.4.0",
+    "huggingface_hub>=0.20.0",
+    "tqdm>=4.65.0",
+    "llama-cpp-python>=0.2.90",
+]
+
+[tool.comfy]
+PublisherId = "lolirimuru"
+DisplayName = "LD ComfyUI Prompt Nodes"
+Icon = "🎲"
