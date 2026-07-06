@@ -110,7 +110,7 @@ def ensure_slop_transformers_model(repo_id: str = "LoliRimuru/SlopPrompt", subfo
         dest = local_dir / Path(filename).name
         if not force and dest.exists() and dest.stat().st_size > 0:
             continue
-        hf_hub_download(
+        huggingface_hub.hf_hub_download(
             repo_id=repo_id,
             filename=filename,
             local_dir=str(local_dir.parent),
