@@ -15,6 +15,11 @@ Models are downloaded automatically on first use.
    pip install -r requirements.txt
    ```
    Or let ComfyUI-Manager install them automatically.
+3. (Recommended) Install the CUDA-enabled build of `llama-cpp-python`:
+   ```bash
+   /path/to/ComfyUI/venv/bin/python install_llama_cpp.py
+   ```
+   The script auto-detects CUDA, Metal, or CPU and installs the matching prebuilt wheel. Use `--dry-run` first to preview the command.
 
 ## Model Storage
 
@@ -89,11 +94,15 @@ If you select `llama.cpp` with `device=cuda` but the installed `llama-cpp-python
 ## Troubleshooting slow generation
 
 1. Check the console for the selected backend.
-2. If you are on `llama.cpp` and it is slow, your `llama-cpp-python` wheel may be CPU-only. Reinstall with CUDA support, for example:
+2. If you are on `llama.cpp` and it is slow, your `llama-cpp-python` wheel may be CPU-only. Run the bundled installer from inside the node folder:
+   ```bash
+   /path/to/ComfyUI/venv/bin/python install_llama_cpp.py
+   ```
+   Or install manually:
    ```bash
    CMAKE_ARGS="-DGGML_CUDA=on" pip install --force-reinstall --no-cache-dir llama-cpp-python
    ```
-   Or select `backend=transformers` to use PyTorch CUDA directly.
+3. Or select `backend=transformers` to use PyTorch CUDA directly.
 
 ## Credits
 

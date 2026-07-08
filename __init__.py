@@ -15,6 +15,61 @@ NODE_DISPLAY_NAME_MAPPINGS = {}
 WEB_DIRECTORY = "./web"
 
 
+def _maybe_auto_install_llama_cpp():
+    """Install a CUDA-enabled llama-cpp-python wheel on first start if needed.
+
+    Only runs when:
+      - torch is available and CUDA is present
+      - llama-cpp-python is importable but reports no GPU offload support
+      - llama-cpp-python is not installed at all
+    """
+    try:
+        import torch
+        if not torch.cuda.is_available():
+            return
+    except Exception:
+        return
+
+    has_llama = False
+    supports_offload = False
+    try:
+        import llama_cpp
+        has_llama = True
+        supports_offload = bool(llama_cpp.llama_supports_gpu_offload())
+    except Exception:
+        pass
+
+    if has_llama and supports_offload:
+        return
+
+    try:
+        from install_llama_cpp import build_pip_command, detect_backend
+    except Exception as e:
+        print(f"[LD-PromptNodes] Auto-install helper unavailable: {e}")
+        return
+
+    backend, reason = detect_backend()
+    if backend == "cpu":
+        print("[LD-PromptNodes] No CUDA/Metal detected; skipping llama-cpp-python auto-install.")
+        return
+
+    cmd = build_pip_command(backend)
+    print(f"[LD-PromptNodes] Auto-installing llama-cpp-python ({backend}, {reason})...")
+    print(f"[LD-PromptNodes] Command: {' '.join(cmd)}")
+    try:
+        import subprocess
+        result = subprocess.run(cmd)
+        if result.returncode == 0:
+            print("[LD-PromptNodes] llama-cpp-python auto-install completed. Restart ComfyUI to use it.")
+        else:
+            print(f"[LD-PromptNodes] llama-cpp-python auto-install failed with exit code {result.returncode}.")
+    except Exception as e:
+        print(f"[LD-PromptNodes] llama-cpp-python auto-install error: {e}")
+
+
+_maybe_auto_install_llama_cpp()
+
+
 def _load_module(file_path: str):
     module_name = os.path.basename(file_path)[:-3]
     spec = importlib.util.spec_from_file_location(module_name, file_path)

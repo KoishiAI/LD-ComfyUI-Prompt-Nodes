@@ -161,10 +161,19 @@ def _run_llama_cpp(
 ) -> str:
     device = _pick_device(device)
     if device == "cuda" and n_gpu_layers != 0 and not _llama_cpp_supports_gpu_offload():
+        try:
+            from install_llama_cpp import format_install_command
+            install_cmd = format_install_command()
+        except Exception:
+            install_cmd = (
+                "CMAKE_ARGS='-DGGML_CUDA=on' pip install --force-reinstall --no-cache-dir llama-cpp-python"
+            )
         print(
             "[LD-SlopPrompt] WARNING: llama-cpp-python reports no GPU offload support. "
-            "Generation will be very slow. Use backend='transformers' or reinstall "
-            "llama-cpp-python with CUDA (e.g. CMAKE_ARGS='-DGGML_CUDA=on' pip install --force-reinstall llama-cpp-python)."
+            "Generation will be very slow.\n"
+            "[LD-SlopPrompt] To fix, run:\n"
+            f"  {install_cmd}\n"
+            "[LD-SlopPrompt] Or select backend='transformers' for PyTorch CUDA inference."
         )
 
     llm = _SLOP_LLAMA_CACHE.load(model_path, device, n_ctx=4096, n_gpu_layers=n_gpu_layers)
